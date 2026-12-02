@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Coffee Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="https://static.photos/minimal/200x200/42" as="image">
+  <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+  <style>
+    #map { height: 80vh; }
+    .temp-marker { z-index: 1000 !important; }
+    .star-rating .star { color: #d1d5db; cursor: pointer; font-size: 1.5rem; }
+    .star-rating .star.active { color: #f59e0b; }
+    .modal { transition: opacity 0.3s ease; z-index: 1000; }
+    .leaflet-container { z-index: 0; }
+  </style>
+</head>
+<body class="bg-black font-[Inter] text-white">
+  <div class="container mx-auto px-4 py-6">
+    <header class="mb-6 relative h-64">
+      <div class="absolute inset-0 bg-black/60">
+        <img src="https://spoonuniversity.com/cdn-cgi/image/width=1020,height=680,fit=cover,format=auto/https://s3.amazonaws.com/secretsaucefiles/photos/images/000/199/939/original/26cups_slide_2.jpg?1520639987" 
+             alt="Coffee cups banner" 
+             class="w-full h-full object-cover opacity-70">
+      </div>
+      <div class="relative z-10 h-full flex items-center pl-4">
+        <div class="text-white max-w-md mr-6 bg-black/80 p-4 rounded-lg">
+          <h1 class="text-5xl font-thin font-['Inter'] tracking-wide mb-2">Bodega Bandit</h1>
+          <p class="text-xl font-thin italic">Identifying small iced coffees with vanilla cream that aren't ass</p>
+        </div>
+        <img src="https://i.imgur.com/OfhRrGV.png" alt="Bandit Logo" class="h-48 object-contain -ml-12">
+      </div>
+    </header>
+
+    <div id="map" class="rounded-lg shadow-lg cursor-pointer border border-gray-700"></div>
+
+
+    <!-- Add Coffee Shop Modal -->
+    <div id="addCoffeeModal" class="modal fixed inset-0 bg-black/50 flex items-center justify-center hidden">
+      <div class="bg-gray-900 rounded-lg p-4 w-full max-w-xs mx-4 shadow-xl border border-gray-700">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-xl font-bold text-white">Add New Coffee Shop</h2>
+          <button id="closeModalBtn" class="text-gray-500 hover:text-gray-700">
+            <i data-feather="x"></i>
+          </button>
+        </div>
+
+        <form id="coffeeForm" class="space-y-3 text-sm">
+          <div>
+            <label for="shopName" class="block text-sm font-medium text-gray-300 mb-1">Shop Name</label>
+            <input id="shopName" type="text" required class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-white"/>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-1">Your Rating</label>
+            <div id="ratingStars" class="star-rating flex space-x-1">
+              <span class="star" data-rating="1">★</span>
+              <span class="star" data-rating="2">★</span>
+              <span class="star" data-rating="3">★</span>
+              <span class="star" data-rating="4">★</span>
+              <span class="star" data-rating="5">★</span>
+            </div>
+            <input type="hidden" id="rating" value="0"/>
+          </div>
+
+          <div>
+            <label for="price" class="block text-sm font-medium text-gray-300 mb-1">Price</label>
+            <div class="flex items-center space-x-2">
+              <span class="text-gray-500 text-sm">$</span>
+              <input id="price" type="number" step="0.01" min="0" placeholder="3.50"
+                     class="w-full px-2 py-1 text-sm bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-white"/>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-1">Bossman Rating</label>
+            <div id="bossmanStars" class="star-rating flex space-x-1">
+              <span class="star" data-rating="1">★</span>
+              <span class="star" data-rating="2">★</span>
+              <span class="star" data-rating="3">★</span>
+              <span class="star" data-rating="4">★</span>
+              <span class="star" data-rating="5">★</span>
+            </div>
+            <input type="hidden" id="bossmanRating" value="0"/>
+          </div>
+
+          <div>
+            <label for="vanillaCream" class="block text-sm font-medium text-gray-300 mb-1">Vanilla Cream</label>
+            <select id="vanillaCream" class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-white">
+              <option value="No" selected class="text-white">No</option>
+              <option value="Yes" class="text-white">Yes</option>
+              <option value="No" selected>No</option>
+              <option value="Yes">Yes</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="creamRatio" class="block text-sm font-medium text-gray-300 mb-1">Cream Ratio</label>
+            <div class="flex items-center space-x-3">
+              <input id="creamRatio" type="range" min="0" max="100" value="0" class="w-full"/>
+              <span id="creamRatioValue" class="w-12 text-right text-sm text-gray-700">0%</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="comment" class="block text-sm font-medium text-gray-300 mb-1">Comment</label>
+            <textarea id="comment" rows="2" class="w-full px-2 py-1 text-sm bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-white placeholder-gray-400"></textarea>
+          </div>
+
+          <div>
+            <label for="photo" class="block text-sm font-medium text-gray-300 mb-1">Photo (optional)</label>
+            <input id="photo" type="file" accept="image/*"
+                   class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100"/>
+          </div>
+
+          <div class="flex justify-end space-x-3 pt-2">
+            <button type="button" id="cancelBtn" class="px-3 py-1 text-sm border border-gray-700 rounded-full text-gray-300 hover:bg-gray-800 transition">Cancel</button>
+            <button type="submit" class="px-3 py-1 text-sm bg-blue-600 text-white rounded-full hover:bg-blue-700 transition">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Coffee Shop Details Modal -->
+    <div id="coffeeDetailsModal" class="modal fixed inset-0 bg-black/50 flex items-center justify-center hidden">
+      <div class="bg-gray-900 rounded-lg p-6 w-full max-w-md mx-4 my-8 shadow-xl border border-gray-700">
+        <div class="flex justify-between items-center mb-4">
+          <h2 id="detailShopName" class="text-xl font-bold text-white"></h2>
+          <button id="closeDetailsBtn" class="text-gray-500 hover:text-gray-700">
+            <i data-feather="x"></i>
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div class="flex items-center">
+            <div id="detailRating" class="text-amber-500 text-xl mr-2"></div>
+            <span id="detailRatingText" class="text-gray-300"></span>
+          </div>
+
+          <div class="flex items-center">
+            <span class="text-sm text-gray-700 mr-2">Bossman:</span>
+            <div id="detailBossmanRating" class="text-amber-500 text-xl mr-2"></div>
+            <span id="detailBossmanRatingText" class="text-gray-300"></span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <h3 class="text-sm font-medium text-gray-300 mb-1">Price</h3>
+              <p id="detailPrice" class="text-white">—</p>
+            </div>
+            <div>
+              <h3 class="text-sm font-medium text-gray-300 mb-1">Vanilla Cream</h3>
+              <p id="detailVanilla" class="text-white">—</p>
+            </div>
+            <div class="col-span-2">
+              <h3 class="text-sm font-medium text-gray-300 mb-1">Cream Ratio</h3>
+              <p id="detailCreamRatio" class="text-white">—</p>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-medium text-gray-300 mb-1">Your Comment</h3>
+            <p id="detailComment" class="text-white"></p>
+          </div>
+
+          <div id="detailPhotoContainer" class="hidden">
+            <h3 class="text-sm font-medium text-gray-300 mb-1">Photo</h3>
+            <img id="detailPhoto" src="" alt="Coffee shop photo" class="w-full rounded-lg object-cover h-48"/>
+          </div>
+
+          <div class="flex justify-end pt-2">
+            <button id="deleteCoffeeBtn" class="px-4 py-2 bg-gray-800 text-red-400 rounded-full hover:bg-gray-700 flex items-center transition">
+              <i data-feather="trash-2" class="mr-2 w-4 h-4"></i> Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      feather.replace();
+
+      // Map
+      const map = L.map('map').setView([40.7128, -74.006], 12); // New York City
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => map.setView([pos.coords.latitude, pos.coords.longitude], 13),
+          () => console.log("Couldn't get location, using NYC default")
+        );
+      }
+
+      // Storage
+      let coffeeShops = JSON.parse(localStorage.getItem('coffeeShops')) || [];
+      coffeeShops.forEach(addCoffeeShopToMap);
+
+      // Elements
+      const addCoffeeModal = document.getElementById('addCoffeeModal');
+      const addCoffeeBtn = document.getElementById('addCoffeeBtn');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const cancelBtn = document.getElementById('cancelBtn');
+      const coffeeForm = document.getElementById('coffeeForm');
+      const coffeeDetailsModal = document.getElementById('coffeeDetailsModal');
+      const closeDetailsBtn = document.getElementById('closeDetailsBtn');
+      const deleteCoffeeBtn = document.getElementById('deleteCoffeeBtn');
+
+      // Star groups
+      setupStarGroup('ratingStars', 'rating');
+      setupStarGroup('bossmanStars', 'bossmanRating');
+
+      // Cream ratio live label
+      const creamRatio = document.getElementById('creamRatio');
+      const creamRatioValue = document.getElementById('creamRatioValue');
+      creamRatio.addEventListener('input', () => {
+        creamRatioValue.textContent = `${creamRatio.value}%`;
+      });
+
+
+      // Close modals
+      function closeAllModals() {
+        addCoffeeModal.classList.add('hidden');
+        coffeeDetailsModal.classList.add('hidden');
+        document.body.style.overflow = 'auto';
+        
+        // Remove temporary marker if form is canceled
+        if (window.tempMarker) {
+          map.removeLayer(window.tempMarker);
+          window.tempMarker = null;
+        }
+      }
+      closeModalBtn.addEventListener('click', closeAllModals);
+      cancelBtn.addEventListener('click', closeAllModals);
+      closeDetailsBtn.addEventListener('click', closeAllModals);
+
+      // Form submit
+      coffeeForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const shopName = document.getElementById('shopName').value.trim();
+        const rating = parseInt(document.getElementById('rating').value || '0', 10);
+        const bossmanRating = parseInt(document.getElementById('bossmanRating').value || '0', 10);
+        const priceStr = document.getElementById('price').value;
+        const price = priceStr ? parseFloat(priceStr) : null;
+        const vanillaCream = document.getElementById('vanillaCream').value; // "Yes" or "No"
+        const creamRatioVal = parseInt(document.getElementById('creamRatio').value, 10);
+        const comment = document.getElementById('comment').value;
+        const photoInput = document.getElementById('photo');
+
+        if (!shopName || rating === 0) {
+          alert('Please provide at least a shop name and rating');
+          return;
+        }
+
+        if (!window.tempMarker) return;
+        
+        const markerPos = window.tempMarker.getLatLng();
+        const newCoffeeShop = {
+          id: Date.now(),
+          name: shopName,
+          rating,
+          bossmanRating,
+          price,
+          vanillaCream,
+          creamRatio: creamRatioVal,
+          comment,
+          location: { lat: markerPos.lat, lng: markerPos.lng },
+          photo: null
+        };
+        
+        // Remove temporary marker
+        map.removeLayer(window.tempMarker);
+        window.tempMarker = null;
+
+        const saveShop = (shop) => {
+          coffeeShops.push(shop);
+          localStorage.setItem('coffeeShops', JSON.stringify(coffeeShops));
+          addCoffeeShopToMap(shop);
+          closeAllModals();
+          resetForm();
+        };
+
+        if (photoInput.files.length > 0) {
+          const reader = new FileReader();
+          reader.onload = e2 => { newCoffeeShop.photo = e2.target.result; saveShop(newCoffeeShop); };
+          reader.readAsDataURL(photoInput.files[0]);
+        } else {
+          saveShop(newCoffeeShop);
+        }
+      });
+
+      // Helpers
+      function setupStarGroup(containerId, hiddenInputId) {
+        const container = document.getElementById(containerId);
+        const stars = container.querySelectorAll('.star');
+        const hidden = document.getElementById(hiddenInputId);
+
+        stars.forEach(star => {
+          star.addEventListener('click', function () {
+            const rating = parseInt(this.getAttribute('data-rating'), 10);
+            hidden.value = rating;
+            stars.forEach((s, idx) => {
+              if (idx < rating) s.classList.add('active');
+              else s.classList.remove('active');
+            });
+          });
+        });
+      }
+
+      function addCoffeeShopToMap(shop) {
+        const marker = L.marker([shop.location.lat, shop.location.lng], {
+          icon: getCustomMarkerIcon(shop.rating)
+        }).addTo(map);
+        marker.shopId = shop.id;
+        marker.on('click', () => showCoffeeDetails(shop));
+      }
+
+      function getCustomMarkerIcon(rating) {
+        const color = ({
+          1: '#EF4444',
+          2: '#F59E0B',
+          3: '#10B981',
+          4: '#3B82F6',
+          5: '#8B5CF6'
+        }[rating]) || '#6B7280';
+
+        return L.divIcon({
+          html: `
+            <div class="relative">
+              <svg width="30" height="42" viewBox="0 0 30 42" xmlns="http://www.w3.org/2000/svg">
+                <path d="M15 0C6.7 0 0 6.7 0 15C0 26.25 15 42 15 42C15 42 30 26.25 30 15C30 6.7 23.3 0 15 0Z" fill="${color}"/>
+                <text x="15" y="22" font-family="Arial" font-size="12" fill="white" text-anchor="middle" dominant-baseline="middle">${rating}</text>
+              </svg>
+            </div>`,
+          className: 'custom-marker',
+          iconSize: [30, 42],
+          iconAnchor: [15, 42]
+        });
+      }
+
+      function renderStars(container, value) {
+        container.innerHTML = '';
+        for (let i = 0; i < 5; i++) {
+          const s = document.createElement('span');
+          s.textContent = '★';
+          s.className = i < value ? 'text-amber-500' : 'text-gray-300';
+          container.appendChild(s);
+        }
+      }
+
+      function showCoffeeDetails(shop) {
+        document.getElementById('detailShopName').textContent = shop.name;
+
+        const ratingEl = document.getElementById('detailRating');
+        renderStars(ratingEl, shop.rating);
+        document.getElementById('detailRatingText').textContent = `${shop.rating}/5`;
+
+        const bossEl = document.getElementById('detailBossmanRating');
+        renderStars(bossEl, shop.bossmanRating || 0);
+        document.getElementById('detailBossmanRatingText').textContent =
+          shop.bossmanRating ? `${shop.bossmanRating}/5` : 'N/A';
+
+        document.getElementById('detailPrice').textContent =
+          shop.price != null ? `${shop.price.toFixed(2)}` : 'N/A';
+        document.getElementById('detailVanilla').textContent = shop.vanillaCream || 'No';
+        document.getElementById('detailCreamRatio').textContent =
+          typeof shop.creamRatio === 'number' ? `${shop.creamRatio}%` : 'N/A';
+
+        document.getElementById('detailComment').textContent = shop.comment || 'No comment provided';
+
+        const photoContainer = document.getElementById('detailPhotoContainer');
+        const photoImg = document.getElementById('detailPhoto');
+        if (shop.photo) {
+          photoImg.src = shop.photo;
+          photoContainer.classList.remove('hidden');
+        } else {
+          photoContainer.classList.add('hidden');
+        }
+
+        deleteCoffeeBtn.onclick = function () {
+          if (confirm('Are you sure you want to delete this coffee shop?')) {
+            coffeeShops = coffeeShops.filter(s => s.id !== shop.id);
+            localStorage.setItem('coffeeShops', JSON.stringify(coffeeShops));
+            map.eachLayer(layer => {
+              if (layer instanceof L.Marker && layer.shopId === shop.id) map.removeLayer(layer);
+            });
+            closeAllModals();
+          }
+        };
+
+        coffeeDetailsModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function resetForm() {
+        document.getElementById('shopName').value = '';
+        document.getElementById('comment').value = '';
+        document.getElementById('photo').value = '';
+        document.getElementById('rating').value = '0';
+        document.getElementById('bossmanRating').value = '0';
+        document.getElementById('price').value = '';
+        document.getElementById('vanillaCream').value = 'No';
+        document.getElementById('creamRatio').value = 0;
+        document.getElementById('creamRatioValue').textContent = '0%';
+        ['ratingStars', 'bossmanStars'].forEach(id => {
+          document.querySelectorAll('#' + id + ' .star').forEach(star => star.classList.remove('active'));
+        });
+      }
+
+      // Map click behavior - drop pin and open form
+      map.on('click', function (e) {
+        // Remove any existing temporary marker
+        if (window.tempMarker) {
+          map.removeLayer(window.tempMarker);
+        }
+        
+        // Create new temporary marker with pin icon
+        window.tempMarker = L.marker(e.latlng, {
+          icon: L.divIcon({
+            className: 'temp-marker',
+            html: `
+              <div class="relative">
+                <svg width="30" height="42" viewBox="0 0 30 42" xmlns="http://www.w3.org/2000/svg">
+                  <image href="https://static.vecteezy.com/system/resources/previews/046/930/422/non_2x/coffee-to-go-illustration-coffee-cup-black-icon-hot-drink-emblem-lettering-design-creative-morning-breakfast-advertising-banner-espresso-and-cappuccino-beverage-symbol-for-cafes-vector.jpg" x="0" y="0" width="30" height="42" />
+                </svg>
+              </div>`,
+            iconSize: [30, 42],
+            iconAnchor: [15, 42]
+          })
+        }).addTo(map);
+        
+        // Open the add coffee form
+        addCoffeeModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        
+        // Refresh feather icons to render the pin icon
+        feather.replace();
+      });
+    });
+  </script>
+</body>
+</html>
